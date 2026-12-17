@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>오늘의 한마디</title>
+<title>오늘의 두마디</title>
 <style>
   :root {
     --bg: #f6f3ee;
@@ -53,6 +53,15 @@
     box-shadow: 0 8px 30px rgba(0,0,0,.06);
     position: relative;
   }
+  .card + .card { margin-top: 14px; }
+  .label {
+    position: absolute;
+    top: 18px; right: 24px;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--accent);
+    letter-spacing: .05em;
+  }
   .card::before {
     content: "“";
     position: absolute;
@@ -63,21 +72,21 @@
     opacity: .35;
     line-height: 1;
   }
-  #quote {
+  .quote {
     font-size: 22px;
     line-height: 1.65;
     font-weight: 600;
     word-break: keep-all;
     min-height: 3.3em;
   }
-  #author {
+  .author {
     margin-top: 20px;
     font-size: 14px;
     color: var(--muted);
     text-align: right;
   }
-  #author::before { content: "— "; }
-  #note {
+  .author::before { content: "— "; }
+  .note {
     margin-top: 24px;
     padding-top: 20px;
     border-top: 1px dashed var(--border);
@@ -86,7 +95,7 @@
     color: var(--muted);
     word-break: keep-all;
   }
-  .fade { animation: fade .45s ease; }
+  .fade { animation: fade .45s ease both; }
   @keyframes fade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
   .actions {
     display: flex;
@@ -127,30 +136,39 @@
   footer { margin-top: 20px; text-align: center; font-size: 12px; color: var(--muted); }
   @media (max-width: 480px) {
     .card { padding: 44px 24px 28px; }
-    #quote { font-size: 19px; }
+    .quote { font-size: 19px; }
   }
 </style>
 </head>
 <body>
 <main>
   <header>
-    <h1>오늘의 한마디</h1>
+    <h1>오늘의 두마디</h1>
     <span id="date"></span>
   </header>
 
-  <article class="card" id="card" aria-live="polite">
-    <p id="quote"></p>
-    <p id="author"></p>
-    <p id="note"></p>
-  </article>
+  <div id="cards" aria-live="polite">
+    <article class="card">
+      <span class="label">첫째 마디</span>
+      <p class="quote"></p>
+      <p class="author"></p>
+      <p class="note"></p>
+    </article>
+    <article class="card">
+      <span class="label">둘째 마디</span>
+      <p class="quote"></p>
+      <p class="author"></p>
+      <p class="note"></p>
+    </article>
+  </div>
 
   <div class="actions">
-    <button id="todayBtn">오늘의 한마디</button>
-    <button id="randomBtn" class="primary">다른 한마디</button>
+    <button id="todayBtn">오늘의 두마디</button>
+    <button id="randomBtn" class="primary">다른 두마디</button>
     <button id="copyBtn">복사하기</button>
   </div>
 
-  <footer>날짜마다 다른 한마디가 정해져요 · 자정에 바뀝니다</footer>
+  <footer>날짜마다 다른 두마디가 정해져요 · 자정에 바뀝니다</footer>
 </main>
 
 <div id="toast" role="status"></div>
@@ -191,28 +209,45 @@ const QUOTES = [
 ];
 
 const $ = id => document.getElementById(id);
-let current = null;
+let current = [];
 
-function todayIndex(d = new Date()) {
-  // 날짜(YYYYMMDD)를 해시해서 하루 동안 같은 한마디를 보여줌
-  const key = d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
-  let h = key;
+function mix(h) {
   h = ((h >>> 16) ^ h) * 0x45d9f3b;
   h = ((h >>> 16) ^ h) * 0x45d9f3b;
-  h = (h >>> 16) ^ h;
-  return Math.abs(h) % QUOTES.length;
+  return (h >>> 16) ^ h;
 }
 
-function show(i) {
-  current = i;
-  const { q, a, n } = QUOTES[i];
-  const card = $("card");
-  card.classList.remove("fade");
-  void card.offsetWidth;
-  card.classList.add("fade");
-  $("quote").textContent = q;
-  $("author").textContent = a;
-  $("note").textContent = n;
+function todayPair(d = new Date()) {
+  // 날짜(YYYYMMDD)를 해시해서 하루 동안 같은 두마디를 보여줌 (서로 다른 두 개)
+  const key = d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
+  const n = QUOTES.length;
+  const i = Math.abs(mix(key)) % n;
+  const j = (i + 1 + Math.abs(mix(key ^ 0x5bd1e995)) % (n - 1)) % n;
+  return [i, j];
+}
+
+function randomPair() {
+  const n = QUOTES.length;
+  let i, j;
+  do {
+    i = Math.floor(Math.random() * n);
+    j = Math.floor(Math.random() * n);
+  } while (i === j || current.includes(i) || current.includes(j));
+  return [i, j];
+}
+
+function show(pair) {
+  current = pair;
+  document.querySelectorAll("#cards .card").forEach((card, k) => {
+    const { q, a, n } = QUOTES[pair[k]];
+    card.classList.remove("fade");
+    void card.offsetWidth;
+    card.style.animationDelay = k * 0.12 + "s";
+    card.classList.add("fade");
+    card.querySelector(".quote").textContent = q;
+    card.querySelector(".author").textContent = a;
+    card.querySelector(".note").textContent = n;
+  });
 }
 
 function renderDate() {
@@ -230,15 +265,12 @@ function toast(msg) {
   toast._t = setTimeout(() => t.classList.remove("show"), 1600);
 }
 
-$("todayBtn").onclick = () => show(todayIndex());
-$("randomBtn").onclick = () => {
-  let i;
-  do { i = Math.floor(Math.random() * QUOTES.length); } while (i === current && QUOTES.length > 1);
-  show(i);
-};
+$("todayBtn").onclick = () => show(todayPair());
+$("randomBtn").onclick = () => show(randomPair());
 $("copyBtn").onclick = async () => {
-  const { q, a } = QUOTES[current];
-  const text = `"${q}" — ${a}`;
+  const text = current
+    .map(i => `"${QUOTES[i].q}" — ${QUOTES[i].a}`)
+    .join("\n");
   try {
     await navigator.clipboard.writeText(text);
     toast("복사했어요");
@@ -253,15 +285,15 @@ $("copyBtn").onclick = async () => {
   }
 };
 
-// 자정이 지나면 날짜와 오늘의 한마디를 자동으로 갱신
+// 자정이 지나면 날짜와 오늘의 두마디를 자동으로 갱신
 function scheduleMidnight() {
   const now = new Date();
   const next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 1);
-  setTimeout(() => { renderDate(); show(todayIndex()); scheduleMidnight(); }, next - now);
+  setTimeout(() => { renderDate(); show(todayPair()); scheduleMidnight(); }, next - now);
 }
 
 renderDate();
-show(todayIndex());
+show(todayPair());
 scheduleMidnight();
 </script>
 </body>
