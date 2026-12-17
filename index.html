@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>오늘의 한마디</title>
+<style>
+  :root {
+    --bg: #f6f3ee;
+    --card: #ffffff;
+    --text: #2b2a28;
+    --muted: #8a857c;
+    --accent: #c8643b;
+    --border: #e6e0d6;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1b1a18;
+      --card: #262421;
+      --text: #ece7df;
+      --muted: #9b958b;
+      --accent: #e8875c;
+      --border: #3a3732;
+    }
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif;
+    transition: background .3s;
+  }
+  main { width: 100%; max-width: 560px; }
+  header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 16px;
+    padding: 0 4px;
+  }
+  h1 { font-size: 15px; font-weight: 700; letter-spacing: .02em; }
+  #date { font-size: 13px; color: var(--muted); }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 48px 36px 36px;
+    box-shadow: 0 8px 30px rgba(0,0,0,.06);
+    position: relative;
+  }
+  .card::before {
+    content: "“";
+    position: absolute;
+    top: 6px; left: 24px;
+    font-family: Georgia, serif;
+    font-size: 72px;
+    color: var(--accent);
+    opacity: .35;
+    line-height: 1;
+  }
+  #quote {
+    font-size: 22px;
+    line-height: 1.65;
+    font-weight: 600;
+    word-break: keep-all;
+    min-height: 3.3em;
+  }
+  #author {
+    margin-top: 20px;
+    font-size: 14px;
+    color: var(--muted);
+    text-align: right;
+  }
+  #author::before { content: "— "; }
+  #note {
+    margin-top: 24px;
+    padding-top: 20px;
+    border-top: 1px dashed var(--border);
+    font-size: 14px;
+    line-height: 1.7;
+    color: var(--muted);
+    word-break: keep-all;
+  }
+  .fade { animation: fade .45s ease; }
+  @keyframes fade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  .actions {
+    display: flex;
+    gap: 8px;
+    margin-top: 16px;
+    flex-wrap: wrap;
+  }
+  button {
+    flex: 1;
+    min-width: 120px;
+    padding: 12px 16px;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    background: var(--card);
+    color: var(--text);
+    font: inherit;
+    font-size: 14px;
+    cursor: pointer;
+    transition: border-color .2s, transform .1s;
+  }
+  button:hover { border-color: var(--accent); }
+  button:active { transform: scale(.98); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  #toast {
+    position: fixed;
+    left: 50%; bottom: 32px;
+    transform: translateX(-50%) translateY(20px);
+    background: var(--text);
+    color: var(--bg);
+    padding: 10px 18px;
+    border-radius: 999px;
+    font-size: 13px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .25s, transform .25s;
+  }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  footer { margin-top: 20px; text-align: center; font-size: 12px; color: var(--muted); }
+  @media (max-width: 480px) {
+    .card { padding: 44px 24px 28px; }
+    #quote { font-size: 19px; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>오늘의 한마디</h1>
+    <span id="date"></span>
+  </header>
+
+  <article class="card" id="card" aria-live="polite">
+    <p id="quote"></p>
+    <p id="author"></p>
+    <p id="note"></p>
+  </article>
+
+  <div class="actions">
+    <button id="todayBtn">오늘의 한마디</button>
+    <button id="randomBtn" class="primary">다른 한마디</button>
+    <button id="copyBtn">복사하기</button>
+  </div>
+
+  <footer>날짜마다 다른 한마디가 정해져요 · 자정에 바뀝니다</footer>
+</main>
+
+<div id="toast" role="status"></div>
+
+<script>
+const QUOTES = [
+  { q: "천천히 가는 것을 두려워하지 말고, 멈추는 것을 두려워하라.", a: "중국 속담", n: "속도보다 방향, 그리고 계속 가는 것이 중요해요. 오늘 한 걸음이면 충분합니다." },
+  { q: "천 리 길도 한 걸음부터.", a: "한국 속담", n: "큰 목표가 막막하다면 지금 할 수 있는 가장 작은 일부터 시작해 보세요." },
+  { q: "시작이 반이다.", a: "한국 속담", n: "미뤄 둔 일이 있다면 딱 5분만 손대 보세요. 생각보다 많이 나아갈 거예요." },
+  { q: "삶이 있는 한 희망은 있다.", a: "키케로", n: "오늘이 힘들어도 내일은 아직 쓰이지 않은 페이지입니다." },
+  { q: "행복은 습관이다. 그것을 몸에 지니라.", a: "엘버트 허버드", n: "오늘 감사한 일 세 가지를 떠올려 보는 것부터 시작해 볼까요?" },
+  { q: "우리가 반복적으로 하는 것이 곧 우리 자신이다.", a: "윌 듀런트 (아리스토텔레스 해설)", n: "작은 습관 하나가 쌓여 나를 만듭니다. 오늘 반복할 좋은 습관은 무엇인가요?" },
+  { q: "넘어지는 것은 부끄러운 일이 아니다. 일어나지 않는 것이 부끄러운 일이다.", a: "격언", n: "실수는 배움의 다른 이름이에요. 다시 일어나면 됩니다." },
+  { q: "고생 끝에 낙이 온다.", a: "한국 속담", n: "지금의 수고가 언젠가 웃으며 이야기할 추억이 될 거예요." },
+  { q: "오늘 할 수 있는 일을 내일로 미루지 마라.", a: "벤저민 프랭클린", n: "가장 작은 일 하나라도 오늘 끝내면 마음이 훨씬 가벼워집니다." },
+  { q: "배우고 때때로 익히면 또한 기쁘지 아니한가.", a: "공자, 『논어』", n: "새로 배운 것을 한 번 더 복습해 보세요. 익숙해지는 즐거움이 있습니다." },
+  { q: "아는 것을 안다 하고, 모르는 것을 모른다 하는 것이 참으로 아는 것이다.", a: "공자, 『논어』", n: "모른다고 말할 수 있는 용기가 진짜 배움의 시작이에요." },
+  { q: "상상력은 지식보다 중요하다.", a: "알베르트 아인슈타인", n: "오늘은 '만약에?'라는 질문을 하나 던져 보세요." },
+  { q: "가는 말이 고와야 오는 말이 곱다.", a: "한국 속담", n: "오늘 만나는 사람에게 따뜻한 말 한마디를 건네 보세요." },
+  { q: "티끌 모아 태산.", a: "한국 속담", n: "작은 노력도 쌓이면 큰 결과가 됩니다. 오늘의 티끌을 모아 봐요." },
+  { q: "너 자신을 알라.", a: "델포이 신전의 격언", n: "잠시 멈춰서 지금 내 마음이 어떤지 들여다보는 시간을 가져 보세요." },
+  { q: "인생은 자전거를 타는 것과 같다. 균형을 잡으려면 계속 움직여야 한다.", a: "알베르트 아인슈타인", n: "멈춰 있으면 흔들려요. 작게라도 움직여 보세요." },
+  { q: "지금 이 순간을 살아라.", a: "격언", n: "걱정은 잠시 내려두고, 지금 마시는 차 한 잔에 집중해 보세요." },
+  { q: "실패는 성공의 어머니.", a: "격언", n: "오늘의 시행착오가 내일의 노하우가 됩니다." },
+  { q: "웃으면 복이 와요.", a: "한국 속담", n: "거울 앞에서 한 번 웃어 보세요. 기분이 조금은 달라질 거예요." },
+  { q: "어제와 똑같이 살면서 다른 미래를 기대하는 것은 어리석은 일이다.", a: "격언", n: "오늘 딱 하나만 어제와 다르게 해 보면 어떨까요?" },
+  { q: "물방울이 바위를 뚫는 것은 힘이 아니라 꾸준함 때문이다.", a: "오비디우스 (변형)", n: "재능보다 강한 건 꾸준함이에요. 오늘도 한 방울!" },
+  { q: "친절한 말은 짧고 쉽지만, 그 메아리는 끝이 없다.", a: "마더 테레사", n: "누군가에게 고맙다는 메시지를 하나 보내 보세요." },
+  { q: "쉬는 것도 일의 일부다.", a: "격언", n: "지쳤다면 잠깐 쉬어도 괜찮아요. 충전도 실력입니다." },
+  { q: "호랑이에게 물려가도 정신만 차리면 산다.", a: "한국 속담", n: "상황이 어려울수록 침착하게 하나씩 정리해 보세요." },
+  { q: "작은 일에 충실한 사람이 큰 일에도 충실하다.", a: "격언", n: "오늘 맡은 작은 일을 정성껏 해내 보세요." },
+  { q: "비 온 뒤에 땅이 굳어진다.", a: "한국 속담", n: "힘든 시간을 지나면 더 단단해진 나를 만나게 됩니다." },
+  { q: "가장 어두운 밤도 끝나고 해는 떠오른다.", a: "빅토르 위고 (『레 미제라블』에서 변형)", n: "지금이 어둡게 느껴져도, 아침은 반드시 옵니다." },
+  { q: "남과 비교하지 말고 어제의 나와 비교하라.", a: "격언", n: "어제보다 1%만 나아져도 충분히 잘하고 있는 거예요." },
+  { q: "말 한마디로 천 냥 빚을 갚는다.", a: "한국 속담", n: "진심 어린 한마디의 힘을 믿어 보세요." },
+  { q: "단순함은 궁극의 정교함이다.", a: "레오나르도 다빈치 (전해지는 말)", n: "오늘은 할 일 목록에서 하나를 덜어내 보세요." },
+  { q: "모든 위대한 일은 작은 시작에서 비롯된다.", a: "격언", n: "거창하지 않아도 괜찮아요. 시작했다는 것이 중요합니다." },
+];
+
+const $ = id => document.getElementById(id);
+let current = null;
+
+function todayIndex(d = new Date()) {
+  // 날짜(YYYYMMDD)를 해시해서 하루 동안 같은 한마디를 보여줌
+  const key = d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
+  let h = key;
+  h = ((h >>> 16) ^ h) * 0x45d9f3b;
+  h = ((h >>> 16) ^ h) * 0x45d9f3b;
+  h = (h >>> 16) ^ h;
+  return Math.abs(h) % QUOTES.length;
+}
+
+function show(i) {
+  current = i;
+  const { q, a, n } = QUOTES[i];
+  const card = $("card");
+  card.classList.remove("fade");
+  void card.offsetWidth;
+  card.classList.add("fade");
+  $("quote").textContent = q;
+  $("author").textContent = a;
+  $("note").textContent = n;
+}
+
+function renderDate() {
+  const d = new Date();
+  $("date").textContent = d.toLocaleDateString("ko-KR", {
+    year: "numeric", month: "long", day: "numeric", weekday: "short"
+  });
+}
+
+function toast(msg) {
+  const t = $("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => t.classList.remove("show"), 1600);
+}
+
+$("todayBtn").onclick = () => show(todayIndex());
+$("randomBtn").onclick = () => {
+  let i;
+  do { i = Math.floor(Math.random() * QUOTES.length); } while (i === current && QUOTES.length > 1);
+  show(i);
+};
+$("copyBtn").onclick = async () => {
+  const { q, a } = QUOTES[current];
+  const text = `"${q}" — ${a}`;
+  try {
+    await navigator.clipboard.writeText(text);
+    toast("복사했어요");
+  } catch {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand("copy");
+    ta.remove();
+    toast("복사했어요");
+  }
+};
+
+// 자정이 지나면 날짜와 오늘의 한마디를 자동으로 갱신
+function scheduleMidnight() {
+  const now = new Date();
+  const next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 1);
+  setTimeout(() => { renderDate(); show(todayIndex()); scheduleMidnight(); }, next - now);
+}
+
+renderDate();
+show(todayIndex());
+scheduleMidnight();
+</script>
+</body>
+</html>
